@@ -922,16 +922,18 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  // The pane commands return no text: a command with no output leaves no row in the transcript, so a key bound to one
+  // toggles the pane without a trace. The pane opening or closing is the feedback.
   // Both commands: open in front / bring forward / close (see paneAction). /todo-pane opening is an explicit yes: create the board if missing and drop an earlier "no" (.off).
   on('command.run', { command: 'todo-pane' }, async $ => {
     const act = paneAction(await stateOf($, NOW_PANE))
     if (act === 'close') {
       await $.ui.close({ id: NOW_PANE })
-      return { text: 'Closed.' }
+      return {}
     }
     if (act === 'front') {
       await openPane($, NOW_PANE, L[lang].todoTitle)
-      return { text: 'Brought forward.' }
+      return {}
     }
     // Pick up a name set by -n / /rename first, or the file is created under the bare id and renamed 3s later.
     await sync($).catch(() => {})
@@ -945,27 +947,31 @@ export const register: Register = (on, options) => {
     if (await $.fs.exists(p.off)) await $.process.run(['rm', '-f', p.off]).catch(() => {})
     if (created) await update($, nowText, () => emptyBoard(lang))
     await openPane($, NOW_PANE, L[lang].todoTitle)
-    return { text: created ? `Created ${p.todo} and opened.` : 'Opened.' }
+    return {}
   })
 
   on('command.run', { command: 'todo-pane-pinboard' }, async $ => {
     const act = paneAction(await stateOf($, PIN_PANE))
     if (act === 'close') {
       await $.ui.close({ id: PIN_PANE })
-      return { text: 'Closed.' }
+      return {}
     }
     await openPane($, PIN_PANE, L[lang].pinTitle)
-    return { text: act === 'front' ? 'Brought forward.' : 'Opened.' }
+    return {}
   })
 
   on('command.run', { command: 'todo-pane-wrap' }, async $ => {
     const target = wrapTarget(await $.ui.panes().catch(() => []))
-    if (!target) return { text: 'No todo-pane pane is shown.' }
+    // Nothing changes on screen here, so say why in a toast rather than a transcript row.
+    if (!target) {
+      $.ui.toast('todo-pane: no pane is shown')
+      return {}
+    }
     const v = target === 'todo' ? !(await read($, wrapOn)) : !(await read($, pinWrapOn))
     if (target === 'todo') await update($, wrapOn, () => v)
     else await update($, pinWrapOn, () => v)
     await $.store.set(target === 'todo' ? 'wrap' : 'pinWrap', v).catch(() => {})
-    return { text: `${target === 'todo' ? 'TODO' : 'Pins'}: ${v ? 'wrap on.' : 'wrap off (truncate).'}` }
+    return {}
   })
 
   // The pin skill: tell it the concrete file and show the pins pane.
